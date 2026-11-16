@@ -6,6 +6,7 @@
 
 <h1 align="center">Security Log Analyzer</h1>
 
+<br> 
 
 ## 📑​| Description
 SecLA (Security Log Analyzer) functions as a security log reader that integrates with on-premises AI systems, but without the need to rely on large language models for raw processing. Instead, it combines predefined security rules with lightweight, on-premises SLMs (Small Language Models) for contextual interpretation, enabling fast analysis that preserves privacy since it does not depend on external services. 

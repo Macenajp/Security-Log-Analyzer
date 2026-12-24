@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://hub.xerj.org/contributors/Macenajp">
+    <img src="https://hub.xerj.org/contributors/Macenajp/badge.svg" alt="XERJ Corpus Hub contributor">
+  </a>
+</p>
+
 <h1 align="center">Security Log Analyzer</h1>
 
 

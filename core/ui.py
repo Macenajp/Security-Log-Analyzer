@@ -5,13 +5,13 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.align import Align
-from rich.text import Text  # v.1.2.2
+from rich.text import Text  # v1.2.2
 
 from core.log_reader import filter_suspicious_logs
 from core.slm_analyzer import analyze_log_ia
 from core.threat_intel import check_ip
 from core.database import insert_log # v1.3
-
+from core.notifier import send_alert  # v1.4
 
 # v1.2 | Functions for loading and saving the cache of IP addresses analyzed by VirusTotal
 def load_cache():
@@ -53,6 +53,11 @@ def start_interface():
     # V.1.2.2 | Interface Improvements
     stats_severity = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
     stats_vt = {"CLEAN": 0, "THREAT": 0}
+
+    stats_severity = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
+    stats_vt = {"CLEAN": 0, "THREAT": 0}
+    alerts_sent = 0
+    alerted_events = set()  # Anti-spam: avoids duplicate alerts for the same (IP, threat) in a batch
     
     primary_table = Table(title="DETAILED OVERVIEW OF EVENTS", header_style="bold #AFC0FF", border_style="#AFC0FF")
     primary_table.add_column("#", justify="right", style="dim", width=4)
@@ -125,6 +130,20 @@ def start_interface():
                     raw_log=log_line
                 )
 
+                # v1.4 | Real-time alerting (HIGH severity + VirusTotal WARNING)
+                if level == "HIGH" and result_virustotal.startswith("WARNING"):
+                    event_key = (source, threat)
+                    if event_key not in alerted_events:
+                        alert_result = send_alert(
+                            ip=source,
+                            threat=threat,
+                            severity=level,
+                            vt_status=result_virustotal,
+                            raw_log=log_line,
+                        )
+                        if alert_result.get("discord"):
+                            alerts_sent += 1
+                            alerted_events.add(event_key)
 
                 writer.writerow({
                     'Model': selected_model,
@@ -151,6 +170,9 @@ def start_interface():
 
     summary_table.add_row("Reputation (VT)", "CLEAN", str(stats_vt["CLEAN"]))
     summary_table.add_row("Reputation (VT)", "THREAT", str(stats_vt["THREAT"]))
+
+    summary_table.add_section()
+    summary_table.add_row("Alerts (v1.4)", "DISCORD SENT", str(alerts_sent))
 
     console.print(Align.left(primary_table)) # Displays the main table      
     console.print("\n")                                                           

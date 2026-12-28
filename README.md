@@ -90,5 +90,7 @@ Models were evaluated across two distinct hardware profiles to measure inference
 > <br>
 
 ---
+[![Architecture diagram of macenajp/security-log-analyzer](https://gitdiagram.com/macenajp/security-log-analyzer/diagram.png)](https://gitdiagram.com/macenajp/security-log-analyzerutm_source=readme&utm_medium=picture)
+---
 
 📜 **See the complete history of visual and technical updates in the [CHANGELOG](docs/CHANGELOG.md)**

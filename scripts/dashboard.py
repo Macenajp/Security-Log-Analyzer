@@ -43,7 +43,7 @@ def generate_severity_chart_table(logs):
         border_style="#AFC0FF",
         expand=True
     )
-    chart_table.add_column("Level", justify="left", width=5, no_wrap=True)
+    chart_table.add_column("Level", justify="left", width=7, no_wrap=True)
     chart_table.add_column("Proportion", justify="left", ratio=1)
     
     if total == 0:

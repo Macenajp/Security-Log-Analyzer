@@ -12,7 +12,7 @@ def filter_suspicious_logs(filepath):
     ]
     
     try:
-        with open(filepath, 'r') as file:
+        with open(filepath, 'r', encoding='utf-8', errors='replace') as file:
             for line in file:
                 if any(re.search(pattern, line, re.IGNORECASE) for pattern in patterns): # V1.3 | Adding re.IGNORECASE to make words case-insensitive
                     suspicious_logs.append(line.strip())

@@ -16,9 +16,13 @@ from core.notifier import send_alert  # v1.4
 # v1.2 | Functions for loading and saving the cache of IP addresses analyzed by VirusTotal
 def load_cache():
     if os.path.exists("data/vt_cache.json"):
-        with open("data/vt_cache.json", "r") as f:
-            return json.load(f)
+        try:
+            with open("data/vt_cache.json", "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, OSError):
+            return {}
     return {}
+
 
 
 def save_cache(cache):
@@ -35,10 +39,10 @@ def start_interface():
     console.print(Panel(header, border_style="#AFC0FF", expand=False))
     
     selected_model = "gemma3:4b"  # Standard AI Model
-    log_File = "data/test_auth.log"
+    log_file = "data/test_auth.log"
 
-    console.print(f"\n[bold #AFC0FF][INFO][/bold #AFC0FF] Reading file: [magenta]{log_File}[/magenta]")
-    suspicious_logs = filter_suspicious_logs(log_File)
+    console.print(f"\n[bold #AFC0FF][INFO][/bold #AFC0FF] Reading file: [magenta]{log_file}[/magenta]")
+    suspicious_logs = filter_suspicious_logs(log_file)
 
     if not suspicious_logs:
         console.print("[bold green]All clear. No anomalous events detected.[/bold green]")
@@ -54,8 +58,6 @@ def start_interface():
     stats_severity = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
     stats_vt = {"CLEAN": 0, "THREAT": 0}
 
-    stats_severity = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
-    stats_vt = {"CLEAN": 0, "THREAT": 0}
     alerts_sent = 0
     alerted_events = set()  # Anti-spam: avoids duplicate alerts for the same (IP, threat) in a batch
     
@@ -68,11 +70,12 @@ def start_interface():
     primary_table.add_column("VirusTotal", justify="left")
 
     with open(file_csv, mode='w', newline='', encoding='utf-8') as csv_file:
-        colunas = ['Model', 'Threat', 'Source (IP)', 'Level', 'Tokens_per_Second', 'Raw_Log', 'VirusTotal']
-        writer = csv.DictWriter(csv_file, fieldnames=colunas)
+        columns = ['Model', 'Threat', 'Source (IP)', 'Level', 'Tokens_per_Second', 'Raw_Log', 'VirusTotal']
+        writer = csv.DictWriter(csv_file, fieldnames=columns)
         writer.writeheader()
 
         cache_ips = load_cache()
+
 
         for idx, log_line in enumerate(suspicious_logs, start=1):
             result_ia = analyze_log_ia(log_line, model=selected_model)
@@ -80,9 +83,9 @@ def start_interface():
             if "error" in result_ia:
                 primary_table.add_row(str(idx), "ERROR", result_ia["error"], "[bold red]ERROR[/bold red]", "0 t/s", "ERROR")
             else:
-                threat = result_ia.get('threat', 'N/A').upper()
-                source = str(result_ia.get('ip', 'N/A')).strip() 
-                level = result_ia.get('severity', 'N/A').upper()
+                threat = str(result_ia.get('threat') or 'N/A').upper()
+                source = str(result_ia.get('ip') or 'N/A').strip()
+                level = str(result_ia.get('severity') or 'N/A').upper()
                 speed_per_sec = result_ia.get("telemetry", {}).get("tokens_sec", 0)
 
                 if level in stats_severity:
@@ -94,13 +97,14 @@ def start_interface():
                     if source in cache_ips:
                         result_virustotal = cache_ips[source]
                     else:
-                        result_virustotal = check_ip(source)  
-                        cache_ips[source] = result_virustotal
-                        save_cache(cache_ips)
+                        result_virustotal = check_ip(source)
+                        if not result_virustotal.startswith("ERROR"):
+                            cache_ips[source] = result_virustotal
+                            save_cache(cache_ips)
 
-                    if result_virustotal.startswith("WARNING") or result_virustotal.startswith("ERROR"):
+                    if result_virustotal.startswith("WARNING"):
                         stats_vt["THREAT"] += 1
-                    else:
+                    elif result_virustotal.startswith("ALL CLEAR"):
                         stats_vt["CLEAN"] += 1
 
                 if level == "HIGH":
@@ -130,20 +134,26 @@ def start_interface():
                     raw_log=log_line
                 )
 
-                # v1.4 | Real-time alerting (HIGH severity + VirusTotal WARNING)
-                if level == "HIGH" and result_virustotal.startswith("WARNING"):
+                # v1.4 | Real time alerting
+                is_vt_alert = result_virustotal.startswith("WARNING")
+                is_critical_local = (source == "LOCAL_SYSTEM" and threat == "SYSTEM_FAILURE")
+
+                if level == "HIGH" and (is_vt_alert or is_critical_local):
                     event_key = (source, threat)
                     if event_key not in alerted_events:
-                        alert_result = send_alert(
-                            ip=source,
-                            threat=threat,
-                            severity=level,
-                            vt_status=result_virustotal,
-                            raw_log=log_line,
-                        )
-                        if alert_result.get("discord"):
-                            alerts_sent += 1
-                            alerted_events.add(event_key)
+                        try:
+                            alert_result = send_alert(
+                                ip=source,
+                                threat=threat,
+                                severity=level,
+                                vt_status=result_virustotal,
+                                raw_log=log_line,
+                            )
+                            if alert_result.get("discord"):
+                                alerts_sent += 1
+                                alerted_events.add(event_key)
+                        except Exception as e:
+                            console.print(f"[dim red][!] Alert delivery failed for {source}: {e}[/dim red]")
 
                 writer.writerow({
                     'Model': selected_model,
@@ -155,6 +165,7 @@ def start_interface():
                     'VirusTotal': result_virustotal
                 })
 
+        
 
     # V.1.2.2 | Creation of a secondary summary table
     summary_table = Table(title="GENERAL SUMMARY", header_style="bold #AFC0FF", border_style="#AFC0FF")
@@ -177,6 +188,11 @@ def start_interface():
     console.print(Align.left(primary_table)) # Displays the main table      
     console.print("\n")                                                           
     console.print(Align.left(summary_table)) # Displays the secondary summary table
+
+    if alerts_sent > 0:
+        console.print(f"[bold red][!] Active Alerts Dispatched:[/bold red] {alerts_sent} critical event(s) notified.")
+    else:
+        console.print("[dim][i] Active Alerts Dispatched: 0 (no confirmed critical alerts).[/dim]")
 
     console.print(f"\n[bold green][+] Analysis completed! Results saved to: {file_csv}[/bold green]") 
     console.print(f"[dim]IP cache updated at: data/vt_cache.json[/dim]\n")

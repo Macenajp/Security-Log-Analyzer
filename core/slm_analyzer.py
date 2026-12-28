@@ -41,31 +41,37 @@ def analyze_log_ia(log_line, model="gemma3:4b"):
             "temperature": 0.0  
         }
     }
-    
+
+    plain_text = ""
+
     try:
-        answer = requests.post(url, json=data)
+        answer = requests.post(url, json=data, timeout=120)
         answer.raise_for_status()
-        
+
         all_data = answer.json()
         plain_text = all_data.get("response", "").strip()
 
         tokens = all_data.get("eval_count", 0)
-        time_nanoseconds = all_data.get("eval_duration", 1)
+        time_nanoseconds = all_data.get("eval_duration") or 1
         time_seconds = time_nanoseconds / 1e9
         tokens_per_seconds = tokens / time_seconds if time_seconds > 0 else 0
 
-        # Regex filter to ignore Markdown (e.g., ```json)) and save only the keys
+        # Regex filter to ignore Markdown (e.g., ```json) and save only the keys
         match = re.search(r'\{.*\}', plain_text, re.DOTALL)
         clean_json_str = match.group(0) if match else plain_text
-            
+
         structured_response = json.loads(clean_json_str)
+        if not isinstance(structured_response, dict):
+            return {"error": "Invalid JSON object", "raw_output": plain_text}
+
         structured_response["telemetry"] = {
             "tokens_sec": round(tokens_per_seconds, 2)
         }
-        
+
         return structured_response
-        
+
     except json.JSONDecodeError:
         return {"error": "Error structuring the JSON", "raw_output": plain_text}
     except requests.exceptions.RequestException as e:
         return {"error": f"Connection Error: {e}"}
+

@@ -35,13 +35,19 @@ def send_discord_alert(
             {"name": "Raw Log", "value": f"```{sanitized_log}```", "inline": False}
         )
 
+    description = (
+        "Critical local system failure detected (Syslog/Kernel)."
+        if ip == "LOCAL_SYSTEM"
+        else "High-severity event confirmed by VirusTotal threat intelligence."
+    )
+
     payload = {
         "username": "SecLA Alert",
         "embeds": [
             {
                 "title": "CRITICAL THREAT DETECTED",
-                "description": "High-severity event confirmed by VirusTotal threat intelligence.",
-                "color": 0xE74C3C,  # Red
+                "description": description,
+                "color": 0xE74C3C,
                 "fields": fields,
                 "footer": {"text": "SecLA v1.4 | Automated Alerting System"},
                 "timestamp": datetime.now(timezone.utc).isoformat(),

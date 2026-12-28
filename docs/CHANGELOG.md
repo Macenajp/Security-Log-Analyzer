@@ -4,6 +4,32 @@ This document tracks structural and interface updates to the Security Log Analyz
 
 
 ---
+## [v1.4.1] - Engine Hardening, Bug Fixes & Repository Restructuring
+**Focus:** Error resilience, API quota/cache integrity, cross-platform encoding stability, and workspace organization.
+
+* **VirusTotal Error & Cache Protection:** Standardized API and network failure responses under the `ERROR:` prefix in `core/threat_intel.py`, added `VT_API_KEY` validation and a 10s request timeout, prevented error strings from being persisted to `data/vt_cache.json`, and fixed `core/ui.py` summary counters so failed lookups are no longer miscounted as `CLEAN` or `THREAT`.
+* **SLM Analyzer Resilience:** Added a 120s timeout to Ollama requests in `core/slm_analyzer.py`, safeguarded `plain_text` initialization and `eval_duration` fallback to prevent `UnboundLocalError`/`ZeroDivisionError`, and validated that parsed AI responses are valid JSON objects (`dict`).
+* **UI & Cache Safeguards:** Hardened `load_cache()` in `core/ui.py` against corrupted or empty JSON files and added `None`-safe parsing for AI output fields (`threat`, `ip`, `severity`).
+* **Encoding & Dashboard Fixes:** Enforced `UTF-8` decoding (`errors="replace"`) in `core/log_reader.py` to prevent Windows `cp1252` failures on Syslog characters, and widened the `Level` column (`width=7`) in `scripts/dashboard.py` to fix visual truncation of `MEDIUM` in the `Severity Breakdown` chart.
+* **Codebase Cleanup & Organization:** Standardized remaining identifiers (`log_file`, `columns`) to English/PEP 8, removed unused imports from `main.py`, renamed `env_example` to `.env.example`, and organized project documentation under the `docs/` directory.
+
+<br>
+
+
+---
+## [v1.4] - Real-Time Active Alerting (Discord Webhooks)
+**Focus:** Automated critical threat notifications, webhook delivery safeguards, and batch anti-spam control.
+
+* **Notification Engine (`core/notifier.py`):** Implemented a modular alerting module supporting Discord Webhooks (`DISCORD_WEBHOOK_URL`), sending color-coded embeds with Source IP, Threat Type, Severity, VirusTotal Reputation, and sanitized/truncated raw log payloads, complete with HTTP 429 rate-limit handling and request timeouts.
+* **Pipeline Integration (`core/ui.py`):** Connected `send_alert()` directly to the main analysis loop to automatically notify on `HIGH` severity threats confirmed by VirusTotal (`WARNING`) as well as critical local failures (`LOCAL_SYSTEM` + `SYSTEM_FAILURE`) with context-aware embed descriptions.
+* **Batch Anti-Spam Deduplication:** Added an `alerted_events` set keyed by `(source, threat)` to prevent duplicate alerts and webhook flooding when the same attacker repeats an attack within a single batch.
+* **Fault Isolation & Reporting:** Wrapped alert delivery in `try/except` blocks so external notification errors never interrupt log analysis or SQLite persistence, and added a `DISCORD SENT` metric to the `GENERAL SUMMARY` table alongside a post-execution dispatch status line.
+
+> **<img width="993" height="322" alt="discordAlert" src="https://github.com/user-attachments/assets/002056a1-d676-4ac2-b323-efa722868ddf" />**
+
+<br>
+
+---
 ## [v1.3.3] - Dashboard UI/UX Optimization
 **Focus:** Executive reporting and proportional data visualization within the terminal.
 

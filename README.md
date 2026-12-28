@@ -14,12 +14,12 @@ SecLA (Security Log Analyzer) functions as a security log reader that integrates
 
 ---
 
-## 🎯 | Updates (v1.3.3)
+## 🎯 | Updates (v1.4.1)
 
-* **Proportional Terminal Graphics:** The interactive SQLite dashboard now features dynamic, mathematically scaled bar charts for threat severities, maximizing the available terminal width.
-* **Executive Threat Ranking:** A new "Top 5 Attacker IPs" matrix instantly isolates primary aggressors across Global, High, Medium, and Low severities.
-* **Layout Engine Upgrade:** Refactored from floating UI panels to a strict `rich.layout` engine, creating a unified, edge-to-edge layout for the Event Database and visual metrics.
-* **Multi-Format Engine Completion (v1.3.2):** The system successfully ingests and parses hybrid logs (Web, SSH, Syslog/Kernel) in a single stream, automatically bypassing APIs for internal `LOCAL_SYSTEM` errors.
+* **Real-Time Active Alerting (v1.4):** Integrated `core/notifier.py` with Discord Webhooks to automatically dispatch rich, color-coded alert embeds for `HIGH`-severity threats confirmed by VirusTotal (`WARNING`) and critical `LOCAL_SYSTEM` kernel/syslog failures, featuring batch anti-spam deduplication and HTTP 429 rate-limit handling.
+* **Engine Hardening & Reliability (v1.4.1):** Added request timeouts for Ollama (120s) and VirusTotal (10s), protected `data/vt_cache.json` against caching API errors, enforced `UTF-8` log decoding in `core/log_reader.py`, hardened JSON/cache parsing against malformed or `null` responses, and fixed `MEDIUM` label truncation in `scripts/dashboard.py`.
+* **Interactive SOC Dashboard (v1.3.3):** SQLite terminal dashboard (`scripts/dashboard.py`) featuring dynamically scaled severity bar charts, a "Top 5 Attacker IPs" severity matrix built on `rich.layout`/`Table.grid`, and timestamped CSV exports.
+* **Multi-Format Hybrid Engine (v1.3.2):** Ingests and parses Web (Nginx/Apache), Auth (SSH), and System (Syslog/Kernel) logs in a single stream, automatically bypassing VirusTotal API calls for internal `LOCAL_SYSTEM` events.
 
 <br>
 
@@ -40,24 +40,30 @@ Prerequisites: Ensure you have Python3 and Ollama installed and running on your 
     py -m pip install requests rich python-dotenv # Or, you can use: pip install requests rich python-dotenv
     ```
 
-2. Create a file named ".env" (without the quotation marks) in the project root directory and add your VirusTotal key:
-   ```bash
+2. Create a `.env` file in the project root directory (you can use `.env.example` as a template) and add your keys:
+   ```env
    VT_API_KEY=your_VirusTotal_key_here
+   DISCORD_WEBHOOK_URL=[https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN](https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN)
    ```
+   *(Note: `DISCORD_WEBHOOK_URL` is optional. If omitted, SecLA runs normally and skips Discord alert dispatching.)*
 
 3. Download the default SLM (using the terminal):
-    ```bash
-    ollama pull gemma3:4b   
-    ```
+```bash
+ollama pull gemma3:4b
+```
 
+4. Generate simulated logs and run the analyzer:
+```bash
+python scripts/generator_dummy_logs.py  # Generates 'data/test_auth.log' with simulated Web, SSH, and Syslog events
+```
+```bash
+python main.py  # Keep Ollama running (in the foreground or background) during execution
+```
 
-4. Run the analyzer:
-    ```bash
-    python generator_dummy_logs.py  # Generates a local 'test_auth.log' with simulated attacks
-    ```
-    ```bash
-    python main.py  # You'll need to keep Ollama open (in the foreground or background) for the program to run properly
-    ```
+5. *(Optional)* Open the interactive SQLite analytics dashboard:
+```bash
+python scripts/dashboard.py
+```
 <br>
 
 ---
@@ -85,4 +91,4 @@ Models were evaluated across two distinct hardware profiles to measure inference
 
 ---
 
-📜 **See the complete history of visual and technical updates in the [CHANGELOG](CHANGELOG.md)**
+📜 **See the complete history of visual and technical updates in the [CHANGELOG](docs/CHANGELOG.md)**

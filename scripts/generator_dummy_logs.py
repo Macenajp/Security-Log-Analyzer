@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 
 def generate_dummy_logs(filename="data/test_auth.log", num_lines=50):
-    # Garante que a pasta 'data/' existe antes de tentar criar o arquivo
+    # Make sure the ‘data/’ folder exists before attempting to create the file
     os.makedirs(os.path.dirname(filename), exist_ok=True)
 
     ips = ["192.168.1.15", "10.0.0.42", "203.0.113.5", "198.51.100.22"]

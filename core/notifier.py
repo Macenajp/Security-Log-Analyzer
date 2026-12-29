@@ -8,12 +8,25 @@ load_dotenv()
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
 
 
+def _should_include_raw_log(include_raw_log: bool | None) -> bool:
+    """Omits raw log lines from Discord webhooks by default for privacy."""
+    if include_raw_log is not None:
+        return include_raw_log
+    return os.getenv("DISCORD_INCLUDE_RAW_LOG", "false").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 def send_discord_alert(
     ip: str,
     threat: str,
     severity: str,
     vt_status: str,
     raw_log: str = "",
+    include_raw_log: bool | None = None,
 ) -> bool:
     """Sends a formatted security alert embed to a Discord channel via webhook."""
     if not DISCORD_WEBHOOK_URL:
@@ -26,7 +39,7 @@ def send_discord_alert(
         {"name": "VirusTotal Reputation", "value": vt_status, "inline": False},
     ]
 
-    if raw_log:
+    if raw_log and _should_include_raw_log(include_raw_log):
         # Sanitize backticks and truncate to respect Discord embed field limits
         sanitized_log = raw_log.replace("```", "'''")
         if len(sanitized_log) > 980:
@@ -35,11 +48,15 @@ def send_discord_alert(
             {"name": "Raw Log", "value": f"```{sanitized_log}```", "inline": False}
         )
 
-    description = (
-        "Critical local system failure detected (Syslog/Kernel)."
-        if ip == "LOCAL_SYSTEM"
-        else "High-severity event confirmed by VirusTotal threat intelligence."
-    )
+    if ip == "LOCAL_SYSTEM":
+        description = "Critical local system failure detected (Syslog/Kernel)."
+    elif vt_status.startswith("WARNING"):
+        description = "High-severity event confirmed by VirusTotal threat intelligence."
+    else:
+        description = (
+            "High-severity security event confirmed by detection rules "
+            "(see VirusTotal reputation status below)."
+        )
 
     payload = {
         "username": "SecLA Alert",
@@ -49,7 +66,7 @@ def send_discord_alert(
                 "description": description,
                 "color": 0xE74C3C,
                 "fields": fields,
-                "footer": {"text": "SecLA v1.4 | Automated Alerting System"},
+                "footer": {"text": "SecLA v1.4.2 | Automated Alerting System"},
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
         ],
@@ -60,7 +77,10 @@ def send_discord_alert(
         if response.status_code in (200, 204):
             return True
         if response.status_code == 429:
-            retry_after = response.json().get("retry_after", "unknown")
+            try:
+                retry_after = response.json().get("retry_after", "unknown")
+            except ValueError:
+                retry_after = "unknown"
             print(f"[!] Discord rate limit hit. Retry after: {retry_after}s")
         else:
             print(
@@ -78,13 +98,19 @@ def send_alert(
     severity: str,
     vt_status: str,
     raw_log: str = "",
+    include_raw_log: bool | None = None,
 ) -> dict[str, bool]:
     """Dispatches alerts to all configured notification channels."""
     results: dict[str, bool] = {}
 
     if DISCORD_WEBHOOK_URL:
         results["discord"] = send_discord_alert(
-            ip, threat, severity, vt_status, raw_log
+            ip,
+            threat,
+            severity,
+            vt_status,
+            raw_log,
+            include_raw_log=include_raw_log,
         )
 
     return results

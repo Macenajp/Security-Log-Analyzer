@@ -73,7 +73,7 @@ python scripts/dashboard.py
     ```bash
     pip install pytest
     pytest -v test_secla.py
-    ```
+  ```
 
 ---
 ## 💻​| Hardware Viability & Benchmarks

@@ -2,6 +2,20 @@
 
 This document tracks structural and interface updates to the Security Log Analyzer (SecLA) and will be updated regularly to reflect any details and/or content added to the project.
 
+---
+## [v1.4.2] - Critical Fixes, Data Protection & Test Baseline
+**Focus:** Eliminating critical silent failures, protecting local artifacts from Git tracking, enforcing IP/privacy guardrails, and establishing an automated regression baseline.
+
+* **Repository Data Protection (C1):** Added `/data/` to `.gitignore` and verified via `git check-ignore` for SQLite databases, VirusTotal cache files, and benchmark CSVs.
+* **Explicit Missing-File Failure (C7):** Removed silent fallback to an empty list in `core/log_reader.py` and updated `core/ui.py` to exit with a non-zero status (`SystemExit(1)`) on unreadable/missing log files, eliminating false `All clear` output.
+* **HTTP Status & Sensitive Path Filtering (C4):** Anchored HTTP `401`/`403`/`404` status matching right after the quoted request line (fixing false positives on response sizes such as `200 403`) and added status-agnostic detection for sensitive paths (`/.env`, `/.git`, `/etc/passwd`, `config.php`, etc.).
+* **Strict External IP Validation (C3):** Added `is_global_unicast_ip()` using Python's `ipaddress` in `core/threat_intel.py` and `core/ui.py`, blocking private, loopback, RFC 5737 documentation, and CGNAT (`100.64.0.0/10`) addresses from external VirusTotal queries.
+* **Incomplete VirusTotal Payload Guard (C2):** Required valid integer `last_analysis_stats` fields on HTTP `200` responses; incomplete payloads now return `ERROR:` instead of `ALL CLEAR` and are never cached on disk.
+* **Discord Privacy & Alerting Policy (M8, C8, C9):** Omitted `raw_log` from Discord embeds by default (`DISCORD_INCLUDE_RAW_LOG=false` opt-in), recorded alert group keys before dispatch to bound attempts under HTTP `429`, scoped `LOCAL_SYSTEM` alert keys by Syslog host, and allowed deterministic `HIGH` rules to alert even when VirusTotal is unavailable.
+* **Documentation & Test Suite (M4, M6):** Added `test_secla.py` to the repository, fixed webhook/clone URL formatting in `README.md`, and replaced the broad "100% accuracy" claim with a scoped preliminary synthetic benchmark note.
+* **Verification & Known Limitations:** `pytest -v test_secla.py` improved from **6/24** (baseline `99fa930`) to **17/24** passing (all 11 `v1.4.2` targets green). The remaining 7 cases are tracked for `v1.4.3` (Ollama timeout persistence, structured parsers, rule floor, schema validation, VT outage throttling) and `v1.4.4` (idempotent file reprocessing).
+
+<br>
 
 ---
 ## [v1.4.1] - Engine Hardening, Bug Fixes & Repository Restructuring

@@ -14,12 +14,12 @@ SecLA (Security Log Analyzer) functions as a security log reader that integrates
 
 ---
 
-## 🎯 | Updates (v1.4.1)
+## 🎯 | Updates (v1.4.2)
 
-* **Real-Time Active Alerting (v1.4):** Integrated `core/notifier.py` with Discord Webhooks to automatically dispatch rich, color-coded alert embeds for `HIGH`-severity threats confirmed by VirusTotal (`WARNING`) and critical `LOCAL_SYSTEM` kernel/syslog failures, featuring batch anti-spam deduplication and HTTP 429 rate-limit handling.
-* **Engine Hardening & Reliability (v1.4.1):** Added request timeouts for Ollama (120s) and VirusTotal (10s), protected `data/vt_cache.json` against caching API errors, enforced `UTF-8` log decoding in `core/log_reader.py`, hardened JSON/cache parsing against malformed or `null` responses, and fixed `MEDIUM` label truncation in `scripts/dashboard.py`.
-* **Interactive SOC Dashboard (v1.3.3):** SQLite terminal dashboard (`scripts/dashboard.py`) featuring dynamically scaled severity bar charts, a "Top 5 Attacker IPs" severity matrix built on `rich.layout`/`Table.grid`, and timestamped CSV exports.
-* **Multi-Format Hybrid Engine (v1.3.2):** Ingests and parses Web (Nginx/Apache), Auth (SSH), and System (Syslog/Kernel) logs in a single stream, automatically bypassing VirusTotal API calls for internal `LOCAL_SYSTEM` events.
+* **Critical Reliability & Data Protection (v1.4.2):** Added `/data/` to `.gitignore` to keep local SQLite databases, VT caches, and CSVs out of version control; fixed missing input file handling so the CLI fails explicitly instead of reporting `All clear`; tightened HTTP status regex (preventing response sizes like `403 bytes` from triggering false positives) and ensured sensitive paths such as `/.env` are captured across HTTP `200` and `403`.
+* **Threat Intel & Alerting Hardening (v1.4.2):** Enforced strict global unicast IP validation via Python's `ipaddress` (blocking private, RFC 5737, and CGNAT ranges from external VirusTotal lookups); prevented incomplete HTTP 200 VirusTotal payloads from being classified as `ALL CLEAR`; omitted `raw_log` from Discord webhooks by default (opt-in via `DISCORD_INCLUDE_RAW_LOG=true`); bounded alert delivery attempts per group on HTTP `429`; scoped `LOCAL_SYSTEM` alert keys by host; and allowed deterministic `HIGH` rules to alert even when VirusTotal is unavailable.
+* **Real-Time Active Alerting (v1.4 – v1.4.1):** Integrated `core/notifier.py` with Discord Webhooks, request timeouts, cache protection against API errors, UTF-8 log decoding, and `scripts/dashboard.py` layout fixes.
+* **Interactive SOC Dashboard (v1.3.3):** SQLite terminal dashboard (`scripts/dashboard.py`) featuring dynamically scaled severity bar charts, an IP frequency matrix, and timestamped CSV exports.
 
 <br>
 
@@ -30,20 +30,21 @@ Prerequisites: Ensure you have Python3 and Ollama installed and running on your 
 1. Clone the repository and setup the environment:
 
     ```bash
-    git clone https://github.com/Macenajp/Security-Log-Analyzer.git 
+    git clone [https://github.com/Macenajp/Security-Log-Analyzer.git](https://github.com/Macenajp/Security-Log-Analyzer.git)
     cd Security-Log-Analyzer
-    py -m venv venv # Or, you can use: python3 -m venv venv
+    py -m venv venv # Or: python3 -m venv venv
 
     source venv/bin/activate    # On Linux
     .\venv\Scripts\activate     # On Windows
 
-    py -m pip install requests rich python-dotenv # Or, you can use: pip install requests rich python-dotenv
+    py -m pip install requests rich python-dotenv # Or: pip install requests rich python-dotenv
     ```
 
-2. Create a `.env` file in the project root directory (you can use `.env.example` as a template) and add your keys:
+2. Create a `.env` file in the project root directory (using `.env.example` as a template) and add your keys:
    ```env
    VT_API_KEY=your_VirusTotal_key_here
    DISCORD_WEBHOOK_URL=[https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN](https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN)
+   DISCORD_INCLUDE_RAW_LOG=false
    ```
    *(Note: `DISCORD_WEBHOOK_URL` is optional. If omitted, SecLA runs normally and skips Discord alert dispatching.)*
 
@@ -66,6 +67,14 @@ python scripts/dashboard.py
 ```
 <br>
 
+*(Add a step 6 at the end of the usage list for offline testing)*:
+```markdown
+6. *(Optional)* Run the offline regression test suite:
+    ```bash
+    pip install pytest
+    pytest -v test_secla.py
+    ```
+
 ---
 ## 💻​| Hardware Viability & Benchmarks
 #### Models:
@@ -80,7 +89,7 @@ Models were evaluated across two distinct hardware profiles to measure inference
 
 | Model | Parameters | Setup A | Setup B | Accuracy & Notes |
 |----------|----------|----------|----------|----------|
-| Gemma3 (default) | 4B | ~77.71t/s | ~7.61t/s |  **100% Accuracy (Top Performer):** Flawless zero-shot deduction for multi-format logs. Perfectly separated HIGH severities (Path Traversal/SQLi) from MEDIUM severities (HTTP 403 blocks). |
+| Gemma3 (default) | 4B | ~77.71t/s | ~7.61t/s | **Top Performer (preliminary synthetic sample):** Best JSON schema compliance and severity separation on initial synthetic multi-format logs (formal labeled evaluation planned for `v1.4.5`). |
 | PHI4-Mini | 4B | ~50.39t/s | ~7.87t/s | **24% Accuracy:** Suffers from context collapse with web logs. Failed severity obedience entirely, incorrectly flagging 100% of anomalies as HIGH. |
 | GLM-4 | 9B | ~31.13t/s | N/A | Stable JSON output, but ~1.6x slower than Phi-4 Mini and flags 100% of events as HIGH
 | QWEN3.5 | 4B | ERROR | ERROR | Collapses under strict Ollama API native JSON formatting restrictions, returning errors in 100% of requests
